@@ -23,6 +23,9 @@ local function isOneBoolean(...: unknown): boolean
 	return select("#", ...) == 1 and type((...)) == "boolean"
 end
 
+-- In studs from the middle of the world. Also rules out infinity.
+local FARTHEST_AIM = 100_000
+
 local Messages: { [string]: Message } = {
 	ClientReady = {
 		from = "client",
@@ -55,6 +58,19 @@ local Messages: { [string]: Message } = {
 		end,
 	},
 
+	Shoot = {
+		from = "client",
+		description = "Fire the shotgun. aimPoint: Vector3, the spot in the world the player is aiming at",
+		check = function(...: unknown): boolean
+			local aimPoint = ...
+			if select("#", ...) ~= 1 or typeof(aimPoint) ~= "Vector3" then
+				return false
+			end
+			-- NaN fails this comparison too.
+			return aimPoint.Magnitude < FARTHEST_AIM
+		end,
+	},
+
 	-- From the server
 	PurchaseResult = {
 		from = "server",
@@ -70,7 +86,19 @@ local Messages: { [string]: Message } = {
 	},
 	PlayerCaught = {
 		from = "server",
-		description = "To everyone: the monster caught somebody. userId: number",
+		description = "To everyone: the monster caught somebody. The caught player gets the big scare. userId: number",
+	},
+	ShotFired = {
+		from = "server",
+		description = "To everyone, the shooter too: a shot went off. userId: number, hitPoint: Vector3, result: ShotResult",
+	},
+	MistakeMade = {
+		from = "server",
+		description = "To everyone: somebody got it wrong. mistake: MistakeId, userId: number (0 for AnomalyIgnored), tell: TellId? (what gave the anomaly away; nil for PersonShot)",
+	},
+	JumpScare = {
+		from = "server",
+		description = "To one player: play this scare now, for them only. scare: ScareId",
 	},
 	NightEnded = {
 		from = "server",

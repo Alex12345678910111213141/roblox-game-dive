@@ -1,6 +1,6 @@
 --!strict
 -- Everything the client can look up about the game right now: the phase, the
--- power, each player's money, how full a shelf is.
+-- power, each player's money, what a visitor ordered.
 --
 -- The server writes these as attributes and Roblox copies them to every
 -- player, including anyone who joins late. The client only reads them.
@@ -62,6 +62,9 @@ Attributes.Game = {
 	-- 0 to Settings.Power.max. Updated about once a second.
 	Power = attribute("Power", Settings.Power.max),
 	LightsOn = attribute("LightsOn", true),
+	-- People shot by the whole team tonight. At Settings.Mistakes.strikesAllowed
+	-- the night is over.
+	Strikes = attribute("Strikes", 0),
 }
 
 -- On each Player.
@@ -70,10 +73,13 @@ Attributes.Player = {
 	Money = attribute("Money", 0),
 	Status = attribute("Status", "Waiting" :: Types.PlayerStatus),
 	Ready = attribute("Ready", false),
-	-- Items in hand, and the most this player can hold.
-	Carrying = attribute("Carrying", 0),
-	CarryLimit = attribute("CarryLimit", Settings.Stock.carryLimit),
-	-- Earned this shift, but only paid if they survive.
+	-- What is in the bowl they carry, such as "Broth,Noodles". "" is empty.
+	-- Read and change it with the functions in Dishes.luau.
+	Bowl = attribute("Bowl", ""),
+	-- Shells left, and the most this player can hold.
+	Shells = attribute("Shells", 0),
+	ShellLimit = attribute("ShellLimit", Settings.Gun.shellLimit),
+	-- Earned this shift, minus fines. Only paid if they survive.
 	ShiftPay = attribute("ShiftPay", 0),
 	FlashlightOn = attribute("FlashlightOn", false),
 	-- 0 (empty) to 1 (full). Updated about once a second.
@@ -84,18 +90,37 @@ Attributes.Player = {
 Attributes.UpgradeLevel = {
 	RunningShoes = attribute("UpgradeRunningShoes", 0),
 	Flashlight = attribute("UpgradeFlashlight", 0),
-	StockBelt = attribute("UpgradeStockBelt", 0),
+	ShellBelt = attribute("UpgradeShellBelt", 0),
 } :: { [Types.UpgradeId]: Attribute<number> }
 
--- On objects tagged Shelf.
-Attributes.Shelf = {
-	-- 0 to Settings.Stock.shelfMax.
-	Stock = attribute("Stock", 0),
+-- On objects tagged IngredientPot. Set by hand in Studio.
+Attributes.IngredientPot = {
+	Ingredient = attribute("Ingredient", "Broth" :: Types.IngredientId),
 }
 
--- On objects tagged Customer.
-Attributes.Customer = {
-	State = attribute("State", "Shopping" :: Types.CustomerState),
+-- On parts tagged VisitorPlace. Set by hand in Studio.
+Attributes.VisitorPlace = {
+	-- 1 is at the door, 2 is next in line, and so on.
+	Place = attribute("Place", 1),
+}
+
+-- On parts tagged ScareSpot. Set by hand in Studio.
+Attributes.ScareSpot = {
+	Spot = attribute("Spot", "Hatch" :: Types.ScareSpotId),
+}
+
+-- On the object tagged BackDoor.
+Attributes.BackDoor = {
+	-- True while an anomaly comes in or goes out.
+	Open = attribute("Open", false),
+}
+
+-- On objects tagged Visitor. Never add anything here that tells people and
+-- anomalies apart: cheaters can read it.
+Attributes.Visitor = {
+	State = attribute("State", "Arriving" :: Types.VisitorState),
+	-- Set when they reach the door. "" before that.
+	Order = attribute("Order", "" :: Types.DishId | ""),
 	PatienceEndsAt = attribute("PatienceEndsAt", 0),
 }
 
