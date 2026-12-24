@@ -1,0 +1,4 @@
+# The exact Rojo version for this project. `rokit install` downloads it.
+# Keep it the same as ROJO_VERSION in scripts/check.sh.
+[tools]
+rojo = "rojo-rbx/rojo@7.8.1"
