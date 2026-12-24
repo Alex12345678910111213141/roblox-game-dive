@@ -12,21 +12,29 @@ export type Job = {
 }
 
 local jobs: { [Types.JobId]: Job } = {
-	Restock = {
-		title = "Restock shelves",
-		hint = "Grab stock from the storeroom and fill the shelves.",
-		pay = 2, -- per item shelved
-	},
 	Serve = {
-		title = "Serve customers",
-		hint = "Ring customers up before they lose patience.",
-		pay = 10, -- per customer
+		title = "Serve people",
+		hint = "Fill a bowl from the pots to match the order, then hand it over.",
+		pay = 10, -- per person
+	},
+	Shoot = {
+		title = "Shoot anomalies",
+		hint = "Look closely. If it isn't human, don't feed it. Shoot it.",
+		pay = 15, -- per anomaly shot at the door; none for the monster
 	},
 	Power = {
 		title = "Keep the power on",
-		hint = "Reset the power box before the lights go out.",
+		hint = "Reset the power box, or you'll be judging faces in the dark.",
 		pay = 8, -- per repair
 	},
+}
+
+-- How likely each scare is, compared with the others.
+local scareWeights: { [Types.ScareId]: number } = {
+	Bang = 3,
+	Face = 3,
+	Figure = 3,
+	Rush = 1,
 }
 
 return {
@@ -46,15 +54,36 @@ return {
 
 	Jobs = jobs,
 
-	Stock = {
-		carryLimit = 3, -- before the StockBelt upgrade
-		shelfMax = 6,
-		shelfStart = 3,
+	Visitors = {
+		arriveEvery = 18, -- with one player; back end shortens it for bigger teams
+		lineLength = 3, -- the one at the door and those behind
+		patience = 40, -- counted from reaching the door
+		anomalyChance = 0.35,
+		-- Keeps luck from making a night dull or unfair.
+		peopleFirst = 2, -- the night always opens with this many people
+		mostPeopleInRow = 4,
+		mostAnomaliesInRow = 2,
 	},
 
-	Customers = {
-		arriveEvery = 20, -- with one player; back end shortens it for bigger teams
-		patience = 35,
+	Mistakes = {
+		personShotFine = 25, -- taken from ShiftPay, which never goes below 0
+		strikesAllowed = 3, -- people the whole team can shoot; the last ends the night
+	},
+
+	Gun = {
+		shellLimit = 4, -- before the ShellBelt upgrade; also what a night starts with
+		secondsBetweenShots = 1.2,
+		range = 80,
+	},
+
+	-- Each player is scared separately, at a random time between the two gaps.
+	Scares = {
+		quietStart = 25, -- none this early in the night
+		shortestGap = 30,
+		longestGap = 70,
+		-- None this soon after a break-in or a catch, or while the monster is in.
+		restAfterFright = 12,
+		weights = scareWeights,
 	},
 
 	Power = {
@@ -62,14 +91,15 @@ return {
 		drainPerSecond = 1.25, -- full to empty in 80 seconds
 		-- Repairs are refused above this, so the box can't be farmed for pay.
 		repairBelow = 75,
-		-- Times per night the power drops straight to 0, so every night has a hunt.
+		-- Times per night the power drops straight to 0.
 		surgesPerNight = 2,
 	},
 
 	Monster = {
-		appearDelay = 4, -- after the lights go out
-		walkSpeed = 17,
-		catchDistance = 5,
+		breakInSeconds = 3, -- from the mistake to coming through the door
+		walkSpeed = 14,
+		catchDistance = 4,
+		hitsToBeat = 3,
 	},
 
 	Player = {

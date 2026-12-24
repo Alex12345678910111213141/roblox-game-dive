@@ -33,11 +33,11 @@ Upgrades.list = {
 		bonusPerLevel = 20, -- Settings.Player.batterySeconds
 	},
 	{
-		id = "StockBelt",
-		title = "Stock Belt",
-		description = "Carry more stock at once.",
+		id = "ShellBelt",
+		title = "Shell Belt",
+		description = "Carry more shotgun shells.",
 		prices = { 75, 200, 400 },
-		bonusPerLevel = 1, -- Settings.Stock.carryLimit
+		bonusPerLevel = 1, -- Settings.Gun.shellLimit
 	},
 } :: { Upgrade }
 
