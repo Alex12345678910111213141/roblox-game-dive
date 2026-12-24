@@ -12,11 +12,9 @@ local Jobs = require(script.Parent.Shift.Jobs)
 local Profiles = require(script.Parent.Players.Profiles)
 local Shift = require(script.Parent.Shift)
 local Shop = require(script.Parent.Players.Shop)
-local Store = require(script.Parent.Store)
 
--- First, so nobody gets a character before the store exists.
+-- First, so Roblox doesn't hand out characters on its own.
 Characters.start()
-Store.build()
 Jobs.start()
 Flashlight.start()
 Profiles.start()

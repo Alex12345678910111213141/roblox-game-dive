@@ -4,12 +4,12 @@
 
 local PlayersService = game:GetService("Players")
 
-local Layout = require(script.Parent.Parent.Store.Layout)
-local Navigation = require(script.Parent.Parent.Store.Navigation)
+local Kitchen = require(script.Parent.Parent.Kitchen)
+local Navigation = require(script.Parent.Parent.Kitchen.Navigation)
 local Stats = require(script.Parent.Stats)
-local Store = require(script.Parent.Parent.Store)
 
 local SPAWN_ATTEMPTS = 3
+local ROOT_HEIGHT = Vector3.new(0, 3, 0) -- the middle of a body above its feet
 -- A player may cover this much more than their speed allows, and may save up
 -- this many studs, so that a slow connection isn't mistaken for cheating.
 local SPEED_LEEWAY = 1.25
@@ -44,7 +44,6 @@ end
 function Characters.remove(player: Player)
 	wanted[player] = nil
 	movements[player] = nil
-	player.ReplicationFocus = Store.middle
 	local character = player.Character
 	if character then
 		player.Character = nil
@@ -56,7 +55,7 @@ end
 function Characters.spawn(player: Player)
 	wanted[player] = true
 	local root = Characters.root(player)
-	if root and not Navigation.isInside(root.Position) then
+	if root and not Kitchen.isInside(root.Position) then
 		-- Roblox spawned them somewhere else before this script ran.
 		Characters.moveToStart(player)
 	end
@@ -68,10 +67,6 @@ function Characters.spawn(player: Player)
 		for attempt = 1, SPAWN_ATTEMPTS do
 			if player.Parent ~= PlayersService or not wanted[player] then
 				break
-			end
-			local spawnPad = Store.spawn
-			if spawnPad then
-				player.RespawnLocation = spawnPad
 			end
 			local ok, problem = pcall(function()
 				player:LoadCharacterAsync()
@@ -90,7 +85,7 @@ function Characters.spawn(player: Player)
 			Characters.remove(player)
 		else
 			movements[player] = nil
-			player.ReplicationFocus = nil
+			Characters.moveToStart(player)
 			Stats.apply(player)
 		end
 	end)
@@ -98,15 +93,17 @@ end
 
 function Characters.moveToStart(player: Player)
 	local character = player.Character
-	if character and Characters.root(player) then
-		local offset = Vector3.new(math.random(-5, 5), 3, math.random(-2, 2))
-		character:PivotTo(CFrame.new(Layout.ORIGIN + Layout.staffSpawn + offset))
+	-- Everybody gets their own spot. There are none until the kitchen loads.
+	local spots = Kitchen.workerSpawns
+	local number = table.find(PlayersService:GetPlayers(), player)
+	if character and Characters.root(player) and number and #spots > 0 then
+		character:PivotTo(spots[(number - 1) % #spots + 1] + ROOT_HEIGHT)
 		movements[player] = nil
 	end
 end
 
 -- Players control their own movement, so a cheater can fly, teleport or leave
--- the store. This puts them back where they last were allowed to be.
+-- the kitchen. This puts them back where they last were allowed to be.
 function Characters.checkMovement(player: Player, dt: number)
 	local character = player.Character
 	local root = Characters.root(player)
@@ -116,7 +113,7 @@ function Characters.checkMovement(player: Player, dt: number)
 	local position = root.Position
 	local movement = movements[player]
 	if not movement then
-		if Navigation.isInside(position) then
+		if Kitchen.isInside(position) then
 			movements[player] = { position = position, studs = SAVED_STUDS }
 		else
 			Characters.moveToStart(player)
@@ -125,8 +122,8 @@ function Characters.checkMovement(player: Player, dt: number)
 	end
 	movement.studs = math.min(movement.studs + Stats.walkSpeed(player) * SPEED_LEEWAY * dt, SAVED_STUDS)
 	local moved = Navigation.distance(position, movement.position)
-	if moved > movement.studs or not Navigation.isInside(position) then
-		character:PivotTo(CFrame.new(movement.position))
+	if moved > movement.studs or not Kitchen.isInside(position) then
+		character:PivotTo(root.CFrame.Rotation + movement.position)
 		return
 	end
 	movement.studs -= moved

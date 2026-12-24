@@ -1,6 +1,6 @@
 --!strict
--- The store's power: it drains, sometimes surges to nothing, and is repaired
--- at the power box. The monster comes when it runs out.
+-- The kitchen's power: it drains, sometimes surges to nothing, and is repaired
+-- at the power box. Visitors keep coming in the dark, but are harder to read.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
@@ -23,10 +23,6 @@ local function show()
 	untilShown = 1
 	Attributes.Game.Power.set(Workspace, math.ceil(level))
 	Attributes.Game.LightsOn.set(Workspace, level > 0)
-end
-
-function Power.lightsOn(): boolean
-	return level > 0
 end
 
 -- Full power, and new surge times for the coming night.

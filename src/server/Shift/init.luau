@@ -11,17 +11,21 @@ local Settings = require(ReplicatedStorage.Shared.Settings)
 local Types = require(ReplicatedStorage.Shared.Types)
 
 local Characters = require(script.Parent.Players.Characters)
-local Customers = require(script.Customers)
 local Flashlight = require(script.Parent.Players.Flashlight)
+local Gun = require(script.Gun)
 local Jobs = require(script.Jobs)
+local Kitchen = require(script.Parent.Kitchen)
 local Monster = require(script.Monster)
 local Power = require(script.Power)
 local Profiles = require(script.Parent.Players.Profiles)
-local Store = require(script.Parent.Store)
+local Scares = require(script.Scares)
+local Tally = require(script.Tally)
+local Visitors = require(script.Visitors)
 
 local LOBBY_RESPAWN_SECONDS = 3
+local KITCHEN_CHECK_SECONDS = 2
 
-type Outcome = "Sunrise" | "AllCaught"
+type Outcome = "Sunrise" | "AllCaught" | "Fired"
 
 local Shift = {}
 
@@ -47,16 +51,16 @@ local function getWorking(): { Player }
 	return working
 end
 
-local function clearStore()
+local function clearKitchen()
 	Monster.clear()
-	Customers.clear()
+	Visitors.clear()
 	Power.reset()
 end
 
 local function enterLobby(player: Player)
 	Attributes.Player.Status.set(player, "Waiting")
 	Attributes.Player.Ready.set(player, false)
-	Attributes.Player.Carrying.set(player, 0)
+	Attributes.Player.Bowl.set(player, "")
 	Attributes.Player.ShiftPay.set(player, 0)
 	Characters.spawn(player)
 end
@@ -75,11 +79,21 @@ local function respawnInLobby(player: Player, dt: number)
 end
 
 local function runLobby()
-	clearStore()
-	Store.resetShelves()
+	clearKitchen()
+	local isKitchenReady = Kitchen.load()
 	setPhase("Lobby", 0)
 	for _, player in PlayersService:GetPlayers() do
 		enterLobby(player)
+	end
+
+	-- Nobody can work in half a kitchen.
+	if not isKitchenReady then
+		repeat
+			task.wait(KITCHEN_CHECK_SECONDS)
+		until Kitchen.load()
+		for _, player in PlayersService:GetPlayers() do
+			Characters.moveToStart(player)
+		end
 	end
 
 	-- When the night starts, if someone is ready and if everyone is.
@@ -119,22 +133,24 @@ end
 
 local function catch(player: Player)
 	Attributes.Player.Status.set(player, "Caught")
-	Attributes.Player.Carrying.set(player, 0)
+	Attributes.Player.Bowl.set(player, "")
 	Flashlight.turnOff(player)
 	Network.sendToAllPlayers("PlayerCaught", player.UserId)
 	Characters.remove(player)
+	Scares.rest()
 end
 
 local function runNight(): Outcome
-	clearStore()
-	Store.resetShelves()
-	Jobs.reset()
+	clearKitchen()
+	Tally.reset()
+	Scares.reset()
 	table.clear(missingSeconds)
 	for _, player in PlayersService:GetPlayers() do
 		Attributes.Player.Status.set(player, "Working")
-		Attributes.Player.Carrying.set(player, 0)
+		Attributes.Player.Bowl.set(player, "")
 		Attributes.Player.ShiftPay.set(player, 0)
 		Flashlight.refill(player)
+		Gun.refill(player)
 		Characters.spawn(player)
 		Characters.moveToStart(player)
 	end
@@ -155,9 +171,16 @@ local function runNight(): Outcome
 		Power.step(dt)
 		Flashlight.step(dt)
 		local working = getWorking()
-		Customers.step(dt, #working, Power.lightsOn())
-		Monster.step(dt, Power.lightsOn(), working, catch)
+		Visitors.step(dt, #working)
+		Monster.step(dt, working, catch)
+		if Visitors.isBreakIn() then
+			Scares.rest()
+		end
+		Scares.step(dt, getWorking())
 
+		if Attributes.Game.Strikes.get(Workspace) >= Settings.Mistakes.strikesAllowed then
+			return "Fired"
+		end
 		if #getWorking() == 0 then
 			return "AllCaught"
 		end
@@ -172,10 +195,10 @@ local function payOut(player: Player, outcome: Outcome)
 	if status == "Waiting" then
 		return
 	end
-	local survived = status == "Working"
-	local tally = Jobs.tally(player)
+	local survived = outcome == "Sunrise" and status == "Working"
+	local tally = Tally.get(player)
 	local bonus = if survived then Settings.Night.survivalBonus else 0
-	local total = if survived then tally.pay + bonus else 0
+	local total = if survived then tally.jobPay - tally.fines + bonus else 0
 	if total > 0 then
 		Profiles.addMoney(player, total)
 	end
@@ -183,8 +206,10 @@ local function payOut(player: Player, outcome: Outcome)
 	local summary: Types.NightSummary = {
 		outcome = outcome,
 		survived = survived,
-		jobCounts = tally.counts,
-		jobPay = tally.pay,
+		jobCounts = tally.jobs,
+		mistakeCounts = tally.mistakes,
+		jobPay = tally.jobPay,
+		fines = tally.fines,
 		survivalBonus = bonus,
 		totalPaid = total,
 	}
@@ -195,7 +220,7 @@ local function payOut(player: Player, outcome: Outcome)
 end
 
 local function runResults(outcome: Outcome)
-	clearStore()
+	clearKitchen()
 	local endsAt = Workspace:GetServerTimeNow() + Settings.Night.resultsLength
 	setPhase("Results", endsAt)
 	for _, player in PlayersService:GetPlayers() do
@@ -218,7 +243,10 @@ end
 
 function Shift.playerLeft(player: Player)
 	missingSeconds[player] = nil
+	Gun.forget(player)
 	Jobs.forget(player)
+	Scares.forget(player)
+	Tally.forget(player)
 	Flashlight.forget(player)
 	Characters.forget(player)
 end

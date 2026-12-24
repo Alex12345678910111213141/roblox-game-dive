@@ -18,8 +18,8 @@ function Stats.walkSpeed(player: Player): number
 	return Settings.Player.walkSpeed + bonus(player, "RunningShoes")
 end
 
-function Stats.carryLimit(player: Player): number
-	return Settings.Stock.carryLimit + bonus(player, "StockBelt")
+function Stats.shellLimit(player: Player): number
+	return Settings.Gun.shellLimit + bonus(player, "ShellBelt")
 end
 
 function Stats.batterySeconds(player: Player): number
@@ -28,7 +28,7 @@ end
 
 -- Call when upgrades change or a new character appears.
 function Stats.apply(player: Player)
-	Attributes.Player.CarryLimit.set(player, Stats.carryLimit(player))
+	Attributes.Player.ShellLimit.set(player, Stats.shellLimit(player))
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	if humanoid then
