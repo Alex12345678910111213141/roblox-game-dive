@@ -10,6 +10,8 @@ Alex talks only to the manager (the project chat). The manager splits each reque
 | Back end | `roles/back-end.md` | `src/server/` |
 | API | `roles/api.md` | `src/shared/`, `src/server/Services/` |
 
+**Working on Night Shift?** Read `docs/night-shift-contract.md` too. It says how front end and back end fit together.
+
 ## Where code goes
 
 | Folder | In Studio | Runs on |
