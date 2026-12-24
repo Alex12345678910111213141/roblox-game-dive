@@ -16,9 +16,7 @@ local Sounds = require(Client.Sounds)
 local State = require(Client.State)
 local Theme = require(Client.Ui.Theme)
 local Toasts = require(Client.Screens.Toasts)
-local every = require(Client.every)
-local make = require(Client.Ui.make)
-local screen = require(Client.Ui.screen)
+local touchButton = require(Client.Ui.touchButton)
 
 local BEAM = {
 	Angle = 55,
@@ -89,37 +87,17 @@ local function direction(player: Player, head: BasePart): Vector3
 	return head.CFrame.LookVector
 end
 
--- Touch players get a button above the jump button.
-local function buildTouchButton()
-	-- A design size of 1 by 1 with both limits at 1 means real pixels, which is
-	-- how Roblox places its own jump button.
-	local _, root =
-		screen({ name = "FlashlightButton", order = 11, design = Vector2.new(1, 1), minScale = 1, maxScale = 1 })
-	local button = make.button({
-		AnchorPoint = Vector2.new(1, 1),
-		BackgroundTransparency = 0.25,
-		TextSize = 14,
-		Text = "Light",
-		Visible = false,
-		Parent = root,
+function Flashlight.start()
+	Controls.bind("ToggleFlashlight", Controls.Flashlight, toggle)
+	touchButton({
+		text = "Light",
+		place = "Above",
+		isLit = function()
+			return isOn(State.player)
+		end,
 	}, function()
 		toggle()
 	end)
-	every(0.1, function()
-		button.Visible = Controls.usingTouch() and State.isPlaying()
-		-- Roblox's jump button is bigger on tablets.
-		local size = root.AbsoluteSize
-		local small = math.min(size.X, size.Y) <= 500
-		button.Size = if small then UDim2.fromOffset(64, 64) else UDim2.fromOffset(90, 90)
-		button.Position = if small then UDim2.new(1, -28, 1, -104) else UDim2.new(1, -65, 1, -226)
-		button.BackgroundColor3 = if isOn(State.player) then Theme.Main else Theme.Raised
-		button.TextColor3 = if isOn(State.player) then Theme.DarkText else Theme.Text
-	end)
-end
-
-function Flashlight.start()
-	Controls.bind("ToggleFlashlight", Controls.Flashlight, toggle)
-	buildTouchButton()
 
 	Attributes.Player.FlashlightOn.observe(State.player, function()
 		guess = nil

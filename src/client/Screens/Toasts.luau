@@ -1,5 +1,6 @@
 --!strict
--- Short messages near the top of the screen: pay, refusals, teammates caught.
+-- Short messages low on the screen, clear of the crosshair: pay, refusals, mistakes, and
+-- teammates caught.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -7,6 +8,8 @@ local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Network = require(Shared:WaitForChild("Network"))
+local Settings = require(Shared:WaitForChild("Settings"))
+local Tells = require(Shared:WaitForChild("Tells"))
 local Types = require(Shared:WaitForChild("Types"))
 
 local Client = script.Parent.Parent
@@ -18,13 +21,22 @@ local screen = require(Client.Ui.screen)
 local SHOWN_SECONDS = 2.5
 local MAX_SHOWN = 4
 
+-- Mistakes matter more, so they stay long enough to read.
+local MISTAKE_SECONDS = 5
+
 local refusals: { [Types.RefusedReason]: string } = {
-	HandsFull = "Your hands are full. Put it on a shelf.",
-	HandsEmpty = "Your hands are empty. Grab stock from the storeroom.",
-	ShelfFull = "This shelf is full. Try another one.",
-	NoCustomer = "Nobody is waiting at the register.",
+	AlreadyAdded = "That's already in your bowl.",
+	BowlEmpty = "Your bowl is empty.",
+	WrongDish = "That's not what they ordered. Check the ticket.",
+	NobodyWaiting = "Nobody is at the door.",
+	ShellsFull = "You can't carry any more shells.",
 	PowerStillGood = "The power is still good. Come back when it runs lower.",
 }
+
+local tells: { [string]: Tells.Tell } = {}
+for _, tell in Tells do
+	tells[tell.id] = tell
+end
 
 local Toasts = {}
 
@@ -32,7 +44,7 @@ local holder: Frame? = nil
 local shown: { Frame } = {}
 local count = 0
 
-function Toasts.show(text: string, color: Color3?)
+function Toasts.show(text: string, color: Color3?, seconds: number?)
 	if not holder then
 		return
 	end
@@ -63,7 +75,7 @@ function Toasts.show(text: string, color: Color3?)
 	})
 	table.insert(shown, toast)
 
-	task.delay(SHOWN_SECONDS, function()
+	task.delay(seconds or SHOWN_SECONDS, function()
 		local fade = TweenInfo.new(0.4)
 		TweenService:Create(label, fade, { TextTransparency = 1 }):Play()
 		TweenService:Create(toast, fade, { BackgroundTransparency = 1 }):Play()
@@ -76,28 +88,48 @@ function Toasts.show(text: string, color: Color3?)
 	end)
 end
 
-local function describeJob(jobId: Types.JobId, amount: number): string
-	if jobId == "Restock" then
-		return if amount == 1 then "1 item shelved" else `{amount} items shelved`
-	elseif jobId == "Serve" then
-		return if amount == 1 then "Customer served" else `{amount} customers served`
+local function describeJob(jobId: Types.JobId): string
+	if jobId == "Serve" then
+		return "Order served"
+	elseif jobId == "Shoot" then
+		return "Anomaly shot"
 	end
 	return "Power restored"
+end
+
+local function nameOf(userId: number): string
+	if userId == Players.LocalPlayer.UserId then
+		return "You"
+	end
+	local player = Players:GetPlayerByUserId(userId)
+	return if player then player.DisplayName else "A teammate"
+end
+
+local function describeMistake(mistake: Types.MistakeId, userId: number, tellId: Types.TellId?): string
+	if mistake == "PersonShot" then
+		return `{nameOf(userId)} shot a person! Fined ${Settings.Mistakes.personShotFine}.`
+	end
+	local tell = if tellId then tells[tellId] else nil
+	local clue = if tell then ` {tell.title}: {tell.hint}` else ""
+	if mistake == "AnomalyServed" then
+		return `{nameOf(userId)} fed an anomaly.{clue}`
+	end
+	return `An anomaly was left waiting.{clue}`
 end
 
 function Toasts.start()
 	local _, root = screen({ name = "Toasts", order = 40, design = Vector2.new(1280, 720), minScale = 0.6 })
 	local list = make.frame({
-		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 158),
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 1, -96),
 		Size = UDim2.fromOffset(600, 200),
 		Parent = root,
 	})
-	make.list(list, 8, Enum.HorizontalAlignment.Center)
+	make.list(list, 8, Enum.HorizontalAlignment.Center).VerticalAlignment = Enum.VerticalAlignment.Bottom
 	holder = list
 
-	Network.onServerMessage("JobDone", function(jobId: Types.JobId, amount: number, pay: number)
-		Toasts.show(`+${pay}  {describeJob(jobId, amount)}`, Theme.Good)
+	Network.onServerMessage("JobDone", function(jobId: Types.JobId, _: number, pay: number)
+		Toasts.show(`+${pay}  {describeJob(jobId)}`, Theme.Good)
 		Sounds.play("Paid")
 	end)
 
@@ -110,8 +142,12 @@ function Toasts.start()
 		if userId == Players.LocalPlayer.UserId then
 			return -- the jump scare covers this
 		end
-		local player = Players:GetPlayerByUserId(userId)
-		Toasts.show(`{if player then player.DisplayName else "A teammate"} was caught!`, Theme.Danger)
+		Toasts.show(`{nameOf(userId)} was caught!`, Theme.Danger)
+	end)
+
+	Network.onServerMessage("MistakeMade", function(mistake: Types.MistakeId, userId: number, tellId: Types.TellId?)
+		Toasts.show(describeMistake(mistake, userId, tellId), Theme.Danger, MISTAKE_SECONDS)
+		Sounds.play("Refused")
 	end)
 end
 

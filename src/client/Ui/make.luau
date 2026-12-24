@@ -94,8 +94,8 @@ function make.bar(props: Props): Frame
 end
 
 -- Stacks everything in the parent from top to bottom.
-function make.list(parent: Instance, gap: number, align: Enum.HorizontalAlignment?)
-	build("UIListLayout", {}, {
+function make.list(parent: Instance, gap: number, align: Enum.HorizontalAlignment?): UIListLayout
+	return build("UIListLayout", {}, {
 		HorizontalAlignment = align or Enum.HorizontalAlignment.Left,
 		SortOrder = Enum.SortOrder.LayoutOrder,
 		Padding = UDim.new(0, gap),

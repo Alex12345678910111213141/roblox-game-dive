@@ -16,11 +16,11 @@ local Theme = require(Client.Ui.Theme)
 local every = require(Client.every)
 local make = require(Client.Ui.make)
 
-local StoreGuides = {}
+local Guides = {}
 
 local glows: { [Instance]: Highlight } = {}
 
-function StoreGuides.start()
+function Guides.start()
 	World.observe("PowerBox", function(object)
 		local glow: Highlight = make.new("Highlight", {
 			DepthMode = Enum.HighlightDepthMode.AlwaysOnTop,
@@ -46,4 +46,4 @@ function StoreGuides.start()
 	end)
 end
 
-return StoreGuides
+return Guides

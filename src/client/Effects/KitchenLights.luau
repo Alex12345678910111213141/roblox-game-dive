@@ -1,6 +1,9 @@
 --!strict
--- The store's lights and the sky: the flicker when the power dies, the dark
+-- The kitchen's lights and the sky: the flicker when the power dies, the dark
 -- after it, and the sun coming up at the end of the night.
+--
+-- The look of the kitchen with the power on is set by hand in Studio. This
+-- reads it once at the start, darkens it when the power goes, and puts it back.
 
 local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -19,8 +22,18 @@ local every = require(Client.every)
 
 -- Light that reaches everywhere, even with every lamp off. In the dark there is
 -- just enough to make out shapes, so the flashlight matters.
-local LIT = { Ambient = Color3.fromRGB(72, 74, 88), OutdoorAmbient = Color3.fromRGB(60, 64, 88) }
-local DARK = { Ambient = Color3.fromRGB(9, 10, 16), OutdoorAmbient = Color3.fromRGB(12, 14, 24) }
+local LIT = {
+	Ambient = Lighting.Ambient,
+	OutdoorAmbient = Lighting.OutdoorAmbient,
+	EnvironmentDiffuseScale = Lighting.EnvironmentDiffuseScale,
+	EnvironmentSpecularScale = Lighting.EnvironmentSpecularScale,
+}
+local DARK = {
+	Ambient = LIT.Ambient:Lerp(Color3.fromRGB(4, 5, 9), 0.85),
+	OutdoorAmbient = LIT.OutdoorAmbient:Lerp(Color3.fromRGB(6, 8, 14), 0.7),
+	EnvironmentDiffuseScale = LIT.EnvironmentDiffuseScale * 0.2,
+	EnvironmentSpecularScale = LIT.EnvironmentSpecularScale * 0.2,
+}
 
 -- On and off times in seconds, starting with off. Kept to two slow blinks,
 -- because fast flashing can trigger seizures.
@@ -29,9 +42,10 @@ local FLICKER = { 0.25, 0.3, 0.2, 0.35 }
 local SUNRISE_HOUR = 6.6
 local SUNRISE_SECONDS = 6
 
+-- Every lamp that is lit, so a lamp Studio left off stays off.
 type Lamp = { lights: { Light }, part: BasePart?, material: Enum.Material, color: Color3 }
 
-local StoreLights = {}
+local KitchenLights = {}
 
 local lamps: { [Instance]: Lamp } = {}
 local lampsOn = true
@@ -96,15 +110,34 @@ local function updateSky(startHour: number)
 	end
 end
 
-function StoreLights.start()
+-- Turns everything off for a moment, for a scare. Does nothing if the power is
+-- already out, or if the lights are busy flickering.
+function KitchenLights.dip(seconds: number)
+	if not lampsOn or not Attributes.Game.LightsOn.get(Workspace) then
+		return
+	end
+	change += 1
+	local thisChange = change
+	switchAll(false)
+	setAmbient(false, 0.05)
+	task.delay(seconds, function()
+		-- The power may have gone out for real in the meantime.
+		if change == thisChange then
+			switchAll(true)
+			setAmbient(true, 0.05)
+		end
+	end)
+end
+
+function KitchenLights.start()
 	-- Start with the right state, without a flicker, for anyone joining late.
 	lampsOn = Attributes.Game.LightsOn.get(Workspace)
 	setAmbient(lampsOn, 0)
 
-	World.observe("StoreLight", function(object)
+	World.observe("KitchenLight", function(object)
 		local lights: { Light } = {}
 		local function addLight(descendant: Instance)
-			if descendant:IsA("Light") then
+			if descendant:IsA("Light") and descendant.Enabled then
 				table.insert(lights, descendant)
 				descendant.Enabled = lampsOn
 			end
@@ -152,4 +185,4 @@ function StoreLights.start()
 	end)
 end
 
-return StoreLights
+return KitchenLights

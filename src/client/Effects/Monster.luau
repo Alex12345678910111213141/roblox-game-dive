@@ -60,14 +60,14 @@ local function buildScreen()
 	createEdge(gui, UDim2.fromScale(0, 0.75), UDim2.fromScale(1, 0.25), 270)
 	warning = make.label({
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.fromScale(0.5, 0.7),
+		Position = UDim2.fromScale(0.5, 0.58),
 		Size = UDim2.fromScale(0.6, 0.06),
 		Font = Theme.BoldFont,
 		TextColor3 = Theme.Danger,
 		TextScaled = true,
 		TextStrokeTransparency = 0.4,
 		TextXAlignment = Enum.TextXAlignment.Center,
-		Text = "It's after you. Run!",
+		Text = "It's after you. Shoot it!",
 		Visible = false,
 		Parent = gui,
 	})
@@ -103,10 +103,11 @@ local function danger(): number
 	return if isHuntingMe(monster) then 0.35 + near * 0.65 else near * 0.6
 end
 
-local function keepGrowling(monster: Model, growl: Sound)
+-- The growl comes from the monster, so players can hear where it is.
+local function keepGrowling(monster: Model)
 	while true do
 		if Attributes.Monster.State.get(monster) == "Hunting" then
-			growl:Play()
+			Sounds.playAt("Growl", monster:GetPivot().Position)
 		end
 		task.wait(GROWL_EVERY)
 	end
@@ -120,22 +121,9 @@ function Monster.start()
 			return nil
 		end
 		current = object
-		-- The growl comes from the monster, so players can hear where it is.
-		local part = object.PrimaryPart
-		local growl = if part then Sounds.create("Growl", part) else nil
-		local growling: thread? = nil
-		if growl then
-			growl.RollOffMaxDistance = 100
-			growl.RollOffMinDistance = 8
-			growling = task.spawn(keepGrowling, object, growl)
-		end
+		local growling = task.spawn(keepGrowling, object)
 		return function()
-			if growling then
-				task.cancel(growling)
-			end
-			if growl then
-				growl:Destroy()
-			end
+			task.cancel(growling)
 			if current == object then
 				current = nil
 			end

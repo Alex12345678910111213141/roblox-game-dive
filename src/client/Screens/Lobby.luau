@@ -40,7 +40,7 @@ local function subtitle(): string
 			ready += 1
 		end
 	end
-	return `{ready} of {#players} ready. Keep the store running until sunrise.`
+	return `{ready} of {#players} ready. Feed the people. Shoot the anomalies.`
 end
 
 function Lobby.start()

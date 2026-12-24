@@ -6,7 +6,7 @@ local ContextActionService = game:GetService("ContextActionService")
 local UserInputService = game:GetService("UserInputService")
 
 export type Control = {
-	key: Enum.KeyCode,
+	key: Enum.KeyCode | Enum.UserInputType,
 	keyName: string,
 	pad: Enum.KeyCode,
 	padName: string,
@@ -15,6 +15,8 @@ export type Control = {
 local Controls = {}
 
 Controls.Flashlight = { key = Enum.KeyCode.F, keyName = "F", pad = Enum.KeyCode.ButtonY, padName = "Y" } :: Control
+Controls.Shoot =
+	{ key = Enum.UserInputType.MouseButton1, keyName = "Click", pad = Enum.KeyCode.ButtonR2, padName = "RT" } :: Control
 Controls.Ready = { key = Enum.KeyCode.R, keyName = "R", pad = Enum.KeyCode.DPadUp, padName = "D-pad ↑" } :: Control
 Controls.Shop = { key = Enum.KeyCode.B, keyName = "B", pad = Enum.KeyCode.DPadDown, padName = "D-pad ↓" } :: Control
 Controls.Close =

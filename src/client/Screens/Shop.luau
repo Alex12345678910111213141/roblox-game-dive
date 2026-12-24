@@ -35,7 +35,7 @@ local answers: { [Types.PurchaseResult]: string } = {
 local effects: { [Types.UpgradeId]: { label: string, base: number, unit: string } } = {
 	RunningShoes = { label = "Speed", base = Settings.Player.walkSpeed, unit = "" },
 	Flashlight = { label = "Battery", base = Settings.Player.batterySeconds, unit = "s" },
-	StockBelt = { label = "Carry", base = Settings.Stock.carryLimit, unit = "" },
+	ShellBelt = { label = "Shells", base = Settings.Gun.shellLimit, unit = "" },
 }
 
 local Shop = {}

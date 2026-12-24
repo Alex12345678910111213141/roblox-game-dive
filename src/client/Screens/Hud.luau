@@ -1,6 +1,6 @@
 --!strict
--- What stays on screen during a shift: the clock, the power, money, jobs,
--- what you are carrying and your flashlight battery.
+-- What stays on screen during a shift: the clock, the power, money, the order
+-- at the door, your bowl, your shells and your flashlight battery.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TextChatService = game:GetService("TextChatService")
@@ -8,6 +8,7 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Attributes = require(Shared:WaitForChild("Attributes"))
+local Dishes = require(Shared:WaitForChild("Dishes"))
 local Settings = require(Shared:WaitForChild("Settings"))
 local Types = require(Shared:WaitForChild("Types"))
 
@@ -21,8 +22,10 @@ local screen = require(Client.Ui.screen)
 
 local LOW_POWER = 30
 local LOW_BATTERY = 0.2
+local LOW_PATIENCE = 0.3
+local JOBS_SHOWN_SECONDS = 25
 
-local jobOrder: { Types.JobId } = { "Restock", "Serve", "Power" }
+local jobOrder: { Types.JobId } = { "Serve", "Shoot", "Power" }
 
 local Hud = {}
 
@@ -41,7 +44,7 @@ local function buildTop(root: Frame): () -> ()
 		Name = "ClockAndPower",
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.new(0.5, 0, 0, 12),
-		Size = UDim2.fromOffset(340, 88),
+		Size = UDim2.fromOffset(340, 112),
 		Parent = root,
 	})
 	local clock = make.label({
@@ -56,7 +59,7 @@ local function buildTop(root: Frame): () -> ()
 		Size = UDim2.new(1, -36, 0, 38),
 		TextXAlignment = Enum.TextXAlignment.Right,
 		TextColor3 = Theme.SoftText,
-		Text = `Sunrise at {Settings.Night.endHour} AM`,
+		Text = `until {Settings.Night.endHour} AM`,
 		Parent = panel,
 	})
 	make.label({
@@ -72,10 +75,25 @@ local function buildTop(root: Frame): () -> ()
 		Parent = panel,
 	})
 
+	make.label({
+		Position = UDim2.fromOffset(18, 80),
+		Size = UDim2.new(1, -36, 0, 22),
+		TextColor3 = Theme.SoftText,
+		Text = "People shot",
+		Parent = panel,
+	})
+	local strikes = make.label({
+		Position = UDim2.fromOffset(18, 80),
+		Size = UDim2.new(1, -36, 0, 22),
+		Font = Theme.BoldFont,
+		TextXAlignment = Enum.TextXAlignment.Right,
+		Parent = panel,
+	})
+
 	local warning = make.label({
 		Name = "PowerWarning",
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 112),
+		Position = UDim2.new(0.5, 0, 0, 134),
 		Size = UDim2.fromOffset(600, 34),
 		Font = Theme.BoldFont,
 		TextSize = 24,
@@ -96,6 +114,11 @@ local function buildTop(root: Frame): () -> ()
 			fill.BackgroundColor3 = Theme.Good
 		end
 
+		local count = Attributes.Game.Strikes.get(Workspace)
+		local allowed = Settings.Mistakes.strikesAllowed
+		strikes.Text = if count == allowed - 1 then `{count} of {allowed}!` else `{count} of {allowed}`
+		strikes.TextColor3 = if count > 0 then Theme.Danger else Theme.SoftText
+
 		if not State.isPlaying() then
 			warning.Visible = false
 		elseif not Attributes.Game.LightsOn.get(Workspace) then
@@ -107,6 +130,70 @@ local function buildTop(root: Frame): () -> ()
 			warning.TextColor3 = Theme.Main
 			warning.Text = "Power is low. Reset the power box."
 		end
+	end
+end
+
+-- The order at the door, with a tick for everything already in the bowl.
+local function buildTicket(ticket: Frame): (visitor: Instance) -> ()
+	local title = make.label({
+		Position = UDim2.fromOffset(16, 8),
+		Size = UDim2.new(1, -32, 0, 30),
+		Font = Theme.BoldFont,
+		TextSize = 22,
+		Parent = ticket,
+	})
+	local lines: { TextLabel } = {}
+	for index in Dishes.ingredients do
+		table.insert(
+			lines,
+			make.label({
+				Position = UDim2.fromOffset(16, 42 + (index - 1) * 26),
+				Size = UDim2.new(1, -32, 0, 24),
+				Parent = ticket,
+			})
+		)
+	end
+	local patience = make.bar({
+		Position = UDim2.new(0, 16, 1, -22),
+		Size = UDim2.new(1, -32, 0, 8),
+		Parent = ticket,
+	})
+
+	return function(visitor: Instance)
+		local order = Attributes.Visitor.Order.get(visitor)
+		if order == "" then
+			return
+		end
+		local dish = Dishes.get(order :: Types.DishId)
+		local bowl = Attributes.Player.Bowl.get(State.player)
+		title.Text = dish.title
+
+		local used = 0
+		local function addLine(text: string, color: Color3)
+			used += 1
+			lines[used].Text = text
+			lines[used].TextColor3 = color
+		end
+		for _, ingredient in Dishes.ingredients do
+			local needed = table.find(dish.ingredients, ingredient.id) ~= nil
+			local added = Dishes.contains(bowl, ingredient.id)
+			if needed then
+				addLine(
+					`{if added then "✓" else "○"}  {ingredient.title}`,
+					if added then Theme.Good else Theme.Text
+				)
+			elseif added then
+				addLine(`✕  No {ingredient.title}! Use the bin.`, Theme.Danger)
+			end
+		end
+		for index = used + 1, #lines do
+			lines[index].Text = ""
+		end
+
+		local left = State.secondsUntil(Attributes.Visitor.PatienceEndsAt.get(visitor))
+		local share = math.clamp(left / Settings.Visitors.patience, 0, 1)
+		patience.Size = UDim2.fromScale(share, 1)
+		patience.BackgroundColor3 = if share <= LOW_PATIENCE then Theme.Danger else Theme.Main
 	end
 end
 
@@ -135,7 +222,11 @@ local function buildLeft(root: Frame): () -> ()
 		Parent = moneyPanel,
 	})
 
-	local jobsPanel = make.panel({ Size = UDim2.fromOffset(300, 214), LayoutOrder = 2, Parent = left })
+	local ticket = make.panel({ Name = "Ticket", Size = UDim2.fromOffset(300, 178), LayoutOrder = 2, Parent = left })
+	local refreshTicket = buildTicket(ticket)
+
+	-- Shown until the player has had time to read it.
+	local jobsPanel = make.panel({ Size = UDim2.fromOffset(300, 214), LayoutOrder = 3, Parent = left })
 	for index, jobId in jobOrder do
 		local job = Settings.Jobs[jobId]
 		local row = make.frame({
@@ -168,45 +259,72 @@ local function buildLeft(root: Frame): () -> ()
 		local playing = State.isPlaying()
 		money.Text = `${Attributes.Player.Money.get(State.player)}`
 		shiftPay.Text = if playing then `This shift: ${Attributes.Player.ShiftPay.get(State.player)}` else "Saved money"
-		jobsPanel.Visible = playing
+		local visitor = State.visitorAtDoor()
+		ticket.Visible = playing and visitor ~= nil
+		if playing and visitor then
+			refreshTicket(visitor)
+		end
+		jobsPanel.Visible = playing and State.nightProgress() * Settings.Night.length < JOBS_SHOWN_SECONDS
 	end
 end
 
 local function buildBottom(root: Frame): () -> ()
 	local panel = make.panel({
-		Name = "HandsAndFlashlight",
+		Name = "BowlShellsAndFlashlight",
 		AnchorPoint = Vector2.new(0.5, 1),
 		Position = UDim2.new(0.5, 0, 1, -12),
-		Size = UDim2.fromOffset(400, 64),
+		Size = UDim2.fromOffset(620, 72),
 		Parent = root,
 	})
-	local hands = make.label({
-		Position = UDim2.fromOffset(18, 0),
-		Size = UDim2.new(0.5, -18, 1, 0),
-		Font = Theme.BoldFont,
-		TextSize = 20,
-		Parent = panel,
-	})
-	local flashlight = make.label({
-		Position = UDim2.new(0.5, 0, 0, 10),
-		Size = UDim2.new(0.5, -18, 0, 22),
-		TextSize = 16,
-		Parent = panel,
-	})
+	local function addSection(x: number, width: number, title: string): (TextLabel, TextLabel)
+		local heading = make.label({
+			Position = UDim2.fromOffset(x, 8),
+			Size = UDim2.fromOffset(width, 22),
+			TextSize = 15,
+			TextColor3 = Theme.SoftText,
+			Text = title,
+			Parent = panel,
+		})
+		local value = make.label({
+			Position = UDim2.fromOffset(x, 32),
+			Size = UDim2.fromOffset(width, 28),
+			Font = Theme.BoldFont,
+			TextSize = 18,
+			TextTruncate = Enum.TextTruncate.AtEnd,
+			Parent = panel,
+		})
+		return heading, value
+	end
+	local _, bowlText = addSection(18, 286, "Your bowl")
+	local shellHeading, shellText = addSection(320, 130, "Shells")
+	local lightHeading = addSection(466, 140, "Flashlight")
 	local battery = make.bar({
-		Position = UDim2.new(0.5, 0, 0, 40),
-		Size = UDim2.new(0.5, -18, 0, 10),
+		Position = UDim2.fromOffset(466, 42),
+		Size = UDim2.fromOffset(136, 10),
 		Parent = panel,
 	})
 
 	return function()
 		panel.Visible = State.isPlaying()
-		local carrying = Attributes.Player.Carrying.get(State.player)
-		hands.Text = `Carrying {carrying} / {Attributes.Player.CarryLimit.get(State.player)}`
-		hands.TextColor3 = if carrying > 0 then Theme.Main else Theme.SoftText
+		local bowl = Attributes.Player.Bowl.get(State.player)
+		local inBowl: { string } = {}
+		for _, ingredient in Dishes.ingredients do
+			if Dishes.contains(bowl, ingredient.id) then
+				table.insert(inBowl, ingredient.title)
+			end
+		end
+		bowlText.Text = if #inBowl > 0 then table.concat(inBowl, ", ") else "Empty"
+		bowlText.TextColor3 = if #inBowl > 0 then Theme.Main else Theme.SoftText
+
+		local shells = Attributes.Player.Shells.get(State.player)
+		shellHeading.Text = Controls.withHint("Shells", Controls.Shoot)
+		shellText.Text = if shells > 0
+			then `{shells} / {Attributes.Player.ShellLimit.get(State.player)}`
+			else "Empty. Reload!"
+		shellText.TextColor3 = if shells > 0 then Theme.Text else Theme.Danger
 
 		local charge = math.clamp(Attributes.Player.FlashlightBattery.get(State.player), 0, 1)
-		flashlight.Text = Controls.withHint("Flashlight", Controls.Flashlight)
+		lightHeading.Text = Controls.withHint("Flashlight", Controls.Flashlight)
 		battery.Size = UDim2.fromScale(charge, 1)
 		battery.BackgroundColor3 = if charge <= LOW_BATTERY then Theme.Danger else Theme.Good
 	end
