@@ -1,0 +1,9 @@
+# Built or saved Roblox files. The code in src/ is the source of truth.
+*.rbxl
+*.rbxlx
+*.rbxm
+*.rbxmx
+*.rbxl.lock
+*.rbxlx.lock
+.tools/
+.DS_Store
