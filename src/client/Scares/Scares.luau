@@ -3,8 +3,8 @@
 -- spot and draws it, for this player only.
 --
 -- A scare nobody sees is wasted, so faces and figures wait to be looked at, and
--- vanish just after. To keep players with epilepsy safe, no scare ever blinks
--- the lights or the screen more than once.
+-- vanish just after. To keep players with epilepsy safe, a scare never dips the
+-- lights more than twice, seconds apart.
 
 local CollectionService = game:GetService("CollectionService")
 local GuiService = game:GetService("GuiService")
