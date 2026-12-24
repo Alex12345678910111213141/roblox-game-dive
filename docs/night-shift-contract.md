@@ -21,6 +21,11 @@ This page covers what the code can't say by itself. The names, types and numbers
 
 **The kitchen is built by hand in Studio** and saved in the place, not in this repo. Scripts find its parts by tag. The server calls `World.missing()` when it starts, prints anything on the list as a warning, and doesn't start a night until the list is empty. Streaming is off, so the whole kitchen is always there.
 
+About the kitchen as built:
+- `ServeSpot` is inside the `BackDoor` model, so it swings with the door. Its prompt should be off while `Open` is true.
+- `FreezerDoor` can open about 80 degrees before it hits the cooker hood.
+- The street light, the yard light, the red light over the power box and a faint glow in the alley have no tag. They stay on in a blackout.
+
 ## The shift
 
 | Phase | Starts when | `PhaseEndsAt` |
